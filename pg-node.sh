@@ -27,7 +27,7 @@ bootstrap_pg_node_shared_libs() {
     tmp_dir=$(mktemp -d) || return 1
 
     for shared_lib in $REQUIRED_SHARED_LIBS; do
-        if ! curl -fsSL --connect-timeout 5 "https://github.com/${fetch_repo}/raw/main/lib/${shared_lib}" -o "$tmp_dir/$shared_lib"; then
+        if ! curl -fsSL --connect-timeout 5 --speed-limit 1 --speed-time 20 --max-time 60 "https://github.com/${fetch_repo}/raw/main/lib/${shared_lib}" -o "$tmp_dir/$shared_lib"; then
             rm -rf "$tmp_dir"
             return 1
         fi
@@ -2651,7 +2651,7 @@ check_node_version_exists() {
     fi
     if [ "$version" == "latest" ]; then
         local latest_tag
-        latest_tag=$(curl -s "${repo_url}/latest" | jq -r '.tag_name')
+        latest_tag=$(curl -s --connect-timeout 10 --speed-limit 1 --speed-time 30 --max-time 300 "${repo_url}/latest" | jq -r '.tag_name')
         if [ "$latest_tag" == "null" ]; then
             return 1
         fi
@@ -2659,8 +2659,8 @@ check_node_version_exists() {
     fi
     if [ "$version" == "pre-release" ]; then
         local latest_stable_tag latest_pre_release_tag
-        latest_stable_tag=$(curl -s "$repo_url/latest" | jq -r '.tag_name')
-        latest_pre_release_tag=$(curl -s "$repo_url" | jq -r '[.[] | select(.prerelease == true)][0].tag_name')
+        latest_stable_tag=$(curl -s --connect-timeout 10 --speed-limit 1 --speed-time 30 --max-time 300 "$repo_url/latest" | jq -r '.tag_name')
+        latest_pre_release_tag=$(curl -s --connect-timeout 10 --speed-limit 1 --speed-time 30 --max-time 300 "$repo_url" | jq -r '[.[] | select(.prerelease == true)][0].tag_name')
         [ -n "$latest_stable_tag" ] || latest_stable_tag="null"
         [ -n "$latest_pre_release_tag" ] || latest_pre_release_tag="null"
         if [ "$latest_stable_tag" == "null" ] && [ "$latest_pre_release_tag" == "null" ]; then
@@ -2682,7 +2682,7 @@ check_node_version_exists() {
         fi
         return 0
     fi
-    if curl -s -o /dev/null -w "%{http_code}" "${repo_url}/tags/${version}" | grep -q "^200$"; then
+    if curl -s --connect-timeout 10 --speed-limit 1 --speed-time 30 --max-time 300 -o /dev/null -w "%{http_code}" "${repo_url}/tags/${version}" | grep -q "^200$"; then
         return 0
     else
         return 1
@@ -3740,7 +3740,7 @@ get_xray_core() {
         echo -e "\033[1;31mQ:\033[0m Quit"
         echo -e "\033[1;32m==============================\033[0m"
     }
-    latest_releases=$(curl -s "https://api.github.com/repos/XTLS/Xray-core/releases?per_page=$LAST_XRAY_CORES")
+    latest_releases=$(curl -s --connect-timeout 10 --speed-limit 1 --speed-time 30 --max-time 300 "https://api.github.com/repos/XTLS/Xray-core/releases?per_page=$LAST_XRAY_CORES")
     versions=($(echo "$latest_releases" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p'))
     if [ ${#versions[@]} -eq 0 ]; then
         echo -e "\033[1;31mNo Xray-core releases found.\033[0m"
@@ -4167,8 +4167,8 @@ geofiles_command() {
         case "$1" in
         --iran)
             colorized_echo blue "Downloading Iran geofiles..."
-            curl -sL "https://github.com/Chocolate4U/Iran-v2ray-rules/releases/latest/download/geoip.dat" -o "$DATA_DIR/assets/geoip.dat"
-            curl -sL "https://github.com/Chocolate4U/Iran-v2ray-rules/releases/latest/download/geosite.dat" -o "$DATA_DIR/assets/geosite.dat"
+            curl -sL --connect-timeout 15 --speed-limit 1 --speed-time 30 --max-time 1800 "https://github.com/Chocolate4U/Iran-v2ray-rules/releases/latest/download/geoip.dat" -o "$DATA_DIR/assets/geoip.dat"
+            curl -sL --connect-timeout 15 --speed-limit 1 --speed-time 30 --max-time 1800 "https://github.com/Chocolate4U/Iran-v2ray-rules/releases/latest/download/geosite.dat" -o "$DATA_DIR/assets/geosite.dat"
             colorized_echo green "Iran geofiles downloaded to $DATA_DIR/assets"
             restart_needed=true
             args_provided=true
@@ -4176,8 +4176,8 @@ geofiles_command() {
             ;;
         --russia)
             colorized_echo blue "Downloading Russia geofiles..."
-            curl -sL "https://github.com/runetfreedom/russia-v2ray-rules-dat/releases/latest/download/geoip.dat" -o "$DATA_DIR/assets/geoip.dat"
-            curl -sL "https://github.com/runetfreedom/russia-v2ray-rules-dat/releases/latest/download/geosite.dat" -o "$DATA_DIR/assets/geosite.dat"
+            curl -sL --connect-timeout 15 --speed-limit 1 --speed-time 30 --max-time 1800 "https://github.com/runetfreedom/russia-v2ray-rules-dat/releases/latest/download/geoip.dat" -o "$DATA_DIR/assets/geoip.dat"
+            curl -sL --connect-timeout 15 --speed-limit 1 --speed-time 30 --max-time 1800 "https://github.com/runetfreedom/russia-v2ray-rules-dat/releases/latest/download/geosite.dat" -o "$DATA_DIR/assets/geosite.dat"
             colorized_echo green "Russia geofiles downloaded to $DATA_DIR/assets"
             restart_needed=true
             args_provided=true
@@ -4185,8 +4185,8 @@ geofiles_command() {
             ;;
         --china)
             colorized_echo blue "Downloading China geofiles..."
-            curl -sL "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat" -o "$DATA_DIR/assets/geoip.dat"
-            curl -sL "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat" -o "$DATA_DIR/assets/geosite.dat"
+            curl -sL --connect-timeout 15 --speed-limit 1 --speed-time 30 --max-time 1800 "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat" -o "$DATA_DIR/assets/geoip.dat"
+            curl -sL --connect-timeout 15 --speed-limit 1 --speed-time 30 --max-time 1800 "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geosite.dat" -o "$DATA_DIR/assets/geosite.dat"
             colorized_echo green "China geofiles downloaded to $DATA_DIR/assets"
             restart_needed=true
             args_provided=true

@@ -368,6 +368,38 @@ same `/var/lib/postgresql` mount, so a new install on 17 would have to restore d
 **Test:** `tests/docker/pgbouncer_prepared_statements.sh`, run by `.github/workflows/pgbouncer-prepared-statements.yml`
 for postgresql and timescaledb, with the compose's own PgBouncer image and with PgBouncer 1.23.
 
+## Time limits on downloads (fork only)
+
+Upstream runs the `curl` calls below with no time limit. When the path to GitHub stalls after the TLS handshake, the
+command waits forever: `--connect-timeout` ends once the connection and its TLS handshake are up, and nothing bounds
+the transfer after that. On the code before this change, `tests/test_stalled_downloads_give_up.sh` found every one of
+these calls still waiting at its limit.
+
+| Call | Runs on | Limits |
+|---|---|---|
+| the shared-library refresh at the top of `pg-node.sh` and `pasarguard.sh` | every command of an installed copy | `--connect-timeout 5 --speed-limit 1 --speed-time 20 --max-time 60` |
+| `github_download_file` and `github_install_script_from_repo` in `lib/github.sh` | `update`, `install-script` and `install` of both scripts | `--connect-timeout 10 --speed-limit 1 --speed-time 30 --max-time 300` |
+| the four release lookups in `check_node_version_exists` (`pg-node.sh`) | `pg-node install` and `pg-node update --version` | the same |
+| the Xray release list in `get_xray_core` (`pg-node.sh`) | `pg-node core-update`, which node-serviced runs for the panel | the same |
+| the six downloads in `geofiles_command` (`pg-node.sh`) | `pg-node geofiles`, which node-serviced runs for the panel | `--connect-timeout 15 --speed-limit 1 --speed-time 30 --max-time 1800` |
+
+- `--speed-limit 1 --speed-time N` ends a transfer after N seconds in which no byte arrived, whatever the file's size.
+  `--max-time` ends a transfer that keeps trickling. A limit on the total time alone could not do both, because the
+  files range from 3 KB to 90 MB.
+- The limits leave room for the largest files measured on 2026-11-28: the libraries are at most 127 KB, `pg-node.sh`
+  is 171 KB, the release lists the scripts read are 670 KB (Xray) and 703 KB (the node), and the geofiles are 8 to
+  90 MB (Russia's geosite.dat).
+- What happens after a failed download is unchanged. A failed library refresh keeps the libraries already installed,
+  a failed `update` restores its backup, and `geofiles` stops with curl's exit code before it restarts the node.
+- `tests/test_stalled_downloads_give_up.sh` runs each call with the real `curl` against its own local TLS server
+  (`tests/stalled_https.py`), which `curl` reaches through a `connect-to` line in a private `.curlrc`. The server
+  completes the handshake, reads the request and then sends nothing. Two cases instead send one byte every half
+  second, which only `--max-time` stops. A check fails when the call is still running at its limit, ends sooner than
+  its timeout allows, never reaches the server, or leaves the installed files changed.
+- Still without a time limit: the calls that run only while installing (the get.docker.com and get.acme.sh
+  installers, the yq download in `lib/system.sh`, the panel's `.env` and compose templates, `pasarguard install-node`,
+  and the Xray download in `install_core.sh`) and the Telegram calls in `lib/pasarguard-backup.sh`.
+
 ## Version banner and standalone bundles
 
 **What upstream 81237a3 and 152f09d do:** they print the commit a script runs from. The fork keeps the banner,
@@ -410,6 +442,7 @@ These tests are in `tests/`. `.github/workflows/fork-regression-tests.yml` runs 
 - `test_node_image_switch_interleaving.sh`
 - `test_run_isolated.sh`
 - `test_roundtrip_removes_its_volumes.sh`
+- `test_stalled_downloads_give_up.sh`
 
 The fork's `tests/backup_restore_roundtrip.sh` removes its database container with `docker rm -f -v`, in the EXIT
 cleanup and where the TimescaleDB case replaces the container. Upstream's `docker rm -f` leaves the image's anonymous

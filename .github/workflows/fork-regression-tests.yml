@@ -100,3 +100,6 @@ jobs:
 
       - name: The backup roundtrip removes its database container with its anonymous volumes
         run: bash tests/run_isolated.sh tests/test_roundtrip_removes_its_volumes.sh
+
+      - name: Downloads give up on a connection that stalls after the TLS handshake
+        run: bash tests/run_isolated.sh tests/test_stalled_downloads_give_up.sh

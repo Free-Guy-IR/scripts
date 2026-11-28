@@ -15,7 +15,7 @@ github_download_file() {
     local url="$1"
     local target_path="$2"
 
-    curl -fsSL "$url" -o "$target_path"
+    curl -fsSL --connect-timeout 10 --speed-limit 1 --speed-time 30 --max-time 300 "$url" -o "$target_path"
 }
 
 # Back up installed executables and shared libraries into a temporary directory.
@@ -75,7 +75,7 @@ github_install_script_from_repo() {
     tmp_file=$(mktemp) || return 1
     trap 'rm -f "$tmp_file"' RETURN
 
-    if ! curl -fSL "$(github_raw_url "$repo" "$script_name")" -o "$tmp_file"; then
+    if ! curl -fSL --connect-timeout 10 --speed-limit 1 --speed-time 30 --max-time 300 "$(github_raw_url "$repo" "$script_name")" -o "$tmp_file"; then
         trap - RETURN
         rm -f "$tmp_file"
         return 1
